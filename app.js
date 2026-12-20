@@ -104,6 +104,8 @@ const settings = {
   title: 'My European Adventure',
   subtitle: 'Spring 2026 · 5 cities',
   watermark: '',
+  odometer: true,     // running km counter in the video
+  brand: true,        // 'made with' watermark on free exports
   format: 'mp4',      // mp4 | webm
   quality: 1,         // 1 | 2 (render pixel-ratio multiplier)
 };
@@ -964,7 +966,8 @@ function parseGeoJSON(text) {
 }
 /* ---- trip persistence: autosave + GeoJSON export share one serializer ---- */
 const SAVE_KEY = 'triptrail:trip';
-const SETTING_KEYS = ['style', 'aspect', 'accent', 'globe', 'pitch', 'labels', 'roads', 'glow', 'pace', 'title', 'subtitle', 'watermark', 'format', 'quality'];
+const SETTING_KEYS = ['style', 'aspect', 'accent', 'globe', 'pitch', 'labels', 'roads', 'glow', 'pace', 'title', 'subtitle', 'watermark', 'format', 'quality', 'odometer'];
+const BRAND_MARK = 'made with TripTrail Wrapped';
 
 // Re-encode an attached photo as a JPEG data URL, longest side capped.
 function photoData(img, maxSide, quality) {
@@ -1289,6 +1292,9 @@ function buildTimeline() {
     else if (readMs(stop)) add('note', readMs(stop), { cam, stop, caption, reached });
   };
 
+  let cum = 0;
+  anim.legs.forEach(leg => { leg.cumStart = cum; cum += leg.dist; });
+  anim.totalKm = cum;
   add('intro', clamp(2200 / Math.min(p, 1.2), 1600, 3200), { cam: ov, reached: 1 });
   let prevCam = ov;
 
@@ -1303,7 +1309,9 @@ function buildTimeline() {
     const startCam = { center: trailPointAt(leg.pf0), zoom: leg.zoom, pitch: pitchCruise };
     const endCam = { center: trailPointAt(leg.pf1), zoom: leg.zoom, pitch: pitchCruise };
     const stopCam = { center: endCam.center, zoom: leg.zoom + 0.55, pitch: pitchCruise };
-    const caption = `${leg.from.name}  →  ${leg.to.name}   ·   ${leg.mode.label}   ·   ${Math.round(leg.dist)} km`;
+    const caption = settings.aspect === '9:16'   // narrow frame: keep the caption short enough to fit
+      ? `${leg.from.name} → ${leg.to.name} · ${Math.round(leg.dist)} km`
+      : `${leg.from.name}  →  ${leg.to.name}   ·   ${leg.mode.label}   ·   ${Math.round(leg.dist)} km`;
     add('approach', clamp(750 / p, 350, 950), { a: prevCam, b: startCam, caption, reached: i + 1 });
     add('travel', clamp(2200 + leg.dist * 1.1, 2200, 7000) / p, { leg: i, caption, pitchCruise, pitchMax, reached: i + 1 });
     add('arrival', clamp(680 / p, 400, 950), { a: endCam, b: stopCam, leg: i, caption, reached: i + 2 });
@@ -1325,6 +1333,7 @@ function paintFrame(tl, tMs) {
 
   anim.pulse = null; anim.photo = null; anim.titleAlpha = 0; anim.noteStop = null; anim.noteAlpha = 0;
   anim.reached = seg.reached;
+  anim.km = anim.legs.slice(0, Math.max(0, seg.reached - 1)).reduce((a, l) => a + l.dist, 0);
   let cam;
 
   if (seg.type === 'intro') {
@@ -1341,6 +1350,7 @@ function paintFrame(tl, tMs) {
     const ef = easeInOut(lt), wave = Math.sin(Math.PI * lt);
     const span = leg.pf1 - leg.pf0, frac = leg.pf0 + span * ef;
     anim.marker = trailPointAt(frac);
+    anim.km = leg.cumStart + leg.dist * ef;
     setTrailReveal(frac);
     const ahead = trailPointAt(Math.min(frac + Math.max(span * 0.02, 1e-4), 1));
     const brg = bearingDeg(anim.marker, ahead);
@@ -1903,6 +1913,30 @@ function drawScene(ctx, W, H, dpr) {
     ctx.fillStyle = hexA(accent, 0.92); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
     ctx.fillText(anim.caption, bx + px, by + h / 2);
+  }
+
+  // ---- running km counter ----
+  if (settings.odometer && anim.phase !== 'idle' && anim.phase !== 'intro' && anim.legs.length) {
+    const fs = (settings.aspect === '9:16' ? 30 : 26) * s;
+    const km = Math.round(anim.km || 0).toLocaleString('en-US') + ' km';
+    ctx.save();
+    ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`;
+    const tw = ctx.measureText(km).width, px = 14 * s, h = fs + 16 * s;
+    roundRect(ctx, 22 * s, 22 * s, tw + px * 2, h, 12 * s);
+    ctx.fillStyle = 'rgba(10,12,15,.72)'; ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+    ctx.fillText(km, 22 * s + px, 22 * s + h / 2);
+    ctx.restore();
+  }
+
+  // ---- 'made with' watermark on free exports ----
+  if (settings.brand) {
+    const fs = 13 * s;
+    ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
+    ctx.globalAlpha = 0.85; ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'right';
+    ctx.fillText(BRAND_MARK, W - 22 * s, settings.watermark ? H - 44 * s : H - 22 * s);
+    ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
 
   // ---- optional custom watermark (off by default) ----

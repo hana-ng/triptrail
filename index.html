@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>TripTrail — Travel Map Animations</title>
+<title>TripTrail Wrapped — your travel year as a map video</title>
 <meta name="description" content="Turn any trip into a cinematic animated map video, right in your browser." />
 <meta name="theme-color" content="#0a0c0f" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff5a3c'/%3E%3Ccircle cx='7' cy='17' r='2.4' fill='white'/%3E%3Ccircle cx='17' cy='7' r='2.2' fill='none' stroke='white' stroke-width='1.6'/%3E%3Cpath d='M9 15.4C13.4 13.4 10.6 10.2 15 8.2' fill='none' stroke='white' stroke-width='1.6' stroke-dasharray='2 2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
@@ -151,6 +151,7 @@
             <label class="switch-row"><span>City labels</span><input id="chk-labels" type="checkbox" class="switch" checked /></label>
             <label class="switch-row"><span>Real routes <em>roads &amp; sea lanes</em></span><input id="chk-roads" type="checkbox" class="switch" checked /></label>
             <label class="switch-row"><span>Route glow</span><input id="chk-glow" type="checkbox" class="switch" checked /></label>
+            <label class="switch-row"><span id="lbl-odo">Km counter</span><input id="chk-odo" type="checkbox" class="switch" checked /></label>
           </div>
 
           <label class="field">
@@ -264,6 +265,8 @@
 <audio id="music" loop class="hidden"></audio>
 
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="vendor/exifr.umd.js"></script>
 <script src="app.js"></script>
+<script src="wrapped.js"></script>
 </body>
 </html>

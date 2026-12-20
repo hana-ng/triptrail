@@ -23,6 +23,18 @@
 
 ---
 
+## ✨ TripTrail Wrapped (this fork)
+
+A 3-step flow on top of TripTrail for a "year in travel" video:
+
+1. **Choose how you travel**: plane, motorbike or car. Legs too long to drive become flights; very short plane legs become drives.
+2. **Drop your photo album**: GPS and date are read from each photo (JPEG and iPhone HEIC, via [exifr](https://github.com/MikeKovarik/exifr)). Photos taken close together become one stop, with one photo per stop and the pin placed exactly where it was taken. Place names come from OpenStreetMap. Photos without a location (for example, saved from chat apps) are listed so you can type where they were taken.
+3. **Preview and export**: 9:16 by default, a running **km counter**, and music either from your own file or left out so you can add a trending sound on TikTok, Instagram or Facebook.
+
+The wizard is in Vietnamese and English. Free exports carry a small "made with TripTrail Wrapped" mark. The *Remove watermark* button opens `WRAP.proUrl` in `wrapped.js`, which is empty until payments are set up.
+
+Photos never leave the browser. Only stop coordinates, and any place names you type, are sent to Nominatim (max 1 request per second).
+
 ## 🎬 Demo
 
 <p align="center">
