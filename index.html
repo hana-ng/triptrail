@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>TripTrail Wrapped — your travel year as a map video</title>
+<title>Footprint — your travel year as a map video</title>
 <meta name="description" content="Turn any trip into a cinematic animated map video, right in your browser." />
 <meta name="theme-color" content="#0a0c0f" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff5a3c'/%3E%3Ccircle cx='7' cy='17' r='2.4' fill='white'/%3E%3Ccircle cx='17' cy='7' r='2.2' fill='none' stroke='white' stroke-width='1.6'/%3E%3Cpath d='M9 15.4C13.4 13.4 10.6 10.2 15 8.2' fill='none' stroke='white' stroke-width='1.6' stroke-dasharray='2 2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
 <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -26,7 +26,7 @@
         </svg>
       </div>
       <div class="brand-text">
-        <h1>TripTrail</h1>
+        <h1>Footprint</h1>
         <span class="tag">Map Studio</span>
       </div>
       <button id="nav-close" class="nav-close" aria-label="Close panel">
@@ -104,6 +104,7 @@
           <div class="field">
             <span class="lbl">Map style</span>
             <select id="sel-style">
+              <option value="sketch">Sketch — bright paper</option>
               <option value="satellite">Satellite — real imagery</option>
               <option value="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json">Voyager — colorful</option>
               <option value="https://tiles.versatiles.org/assets/styles/eclipse/style.json">Eclipse — dark &amp; colorful</option>
@@ -213,7 +214,7 @@
 
     <footer class="side-foot">
       <span id="save-state" class="save-state">Autosave on</span>
-      <span class="credits">© OpenStreetMap · Esri · CARTO</span>
+      <span class="credits">Based on <a href="https://github.com/Fangyuan025/triptrail" target="_blank" rel="noopener">TripTrail</a> (MIT) · © OpenStreetMap · OpenFreeMap · Esri · CARTO</span>
     </footer>
   </aside>
 
@@ -243,7 +244,7 @@
         <svg class="ic" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>
         Stop
       </button>
-      <a id="btn-download" class="tbtn dl hidden" download="triptrail.mp4">
+      <a id="btn-download" class="tbtn dl hidden" download="footprint.mp4">
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 4 V14.5 M7.5 10.5 12 15 16.5 10.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 19 H19" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
         <span id="dl-label">Download video</span>
       </a>

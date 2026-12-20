@@ -92,7 +92,7 @@ let stops = [
 
 /* ----------------------------- Settings ----------------------------- */
 const settings = {
-  style: 'satellite',
+  style: 'sketch',
   aspect: '16:9',
   accent: '#ff5a3c',
   globe: false,
@@ -397,10 +397,92 @@ const SATELLITE_STYLE = {
     { id: 'satellite', type: 'raster', source: 'satellite', paint: { 'raster-fade-duration': 0 } },
   ],
 };
+// "Sketch": a bright, hand-drawn look built on OpenFreeMap's free vector tiles
+// (no API key). Off-white paper, pastel water with a doubled pencil coastline,
+// faint greens, dashed borders, almost no roads, so the journey reads first.
+const INK = '#2b2f36', PAPER = '#fbfaf6';
+const SKETCH_NAME = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
+const SKETCH_STYLE = {
+  version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: {
+    omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
+      attribution: '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors' },
+  },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': PAPER } },
+    { id: 'sk-wood', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['match', ['get', 'class'], ['wood', 'forest'], true, false],
+      paint: { 'fill-color': '#e3f1dc', 'fill-opacity': 0.75 } },
+    { id: 'sk-grass', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['match', ['get', 'class'], ['grass', 'wetland'], true, false],
+      paint: { 'fill-color': '#edf6e6', 'fill-opacity': 0.7 } },
+    { id: 'sk-sand', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'sand'],
+      paint: { 'fill-color': '#f7efd6', 'fill-opacity': 0.8 } },
+    { id: 'sk-ice', type: 'fill', source: 'omt', 'source-layer': 'landcover',
+      filter: ['==', ['get', 'class'], 'ice'],
+      paint: { 'fill-color': '#ffffff' } },
+    { id: 'sk-park', type: 'fill', source: 'omt', 'source-layer': 'park',
+      paint: { 'fill-color': '#e3f1dc', 'fill-opacity': 0.6 } },
+    { id: 'sk-water', type: 'fill', source: 'omt', 'source-layer': 'water',
+      filter: ['!=', ['get', 'brunnel'], 'tunnel'],
+      paint: { 'fill-color': '#dcEFFB' } },
+    // second, offset pencil stroke: the "drawn twice" sketch feel
+    { id: 'sk-coast-2', type: 'line', source: 'omt', 'source-layer': 'water',
+      filter: ['!=', ['get', 'brunnel'], 'tunnel'],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#5b6b7a', 'line-opacity': 0.28, 'line-offset': 2.2,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 6, 0.8, 12, 1] } },
+    { id: 'sk-coast', type: 'line', source: 'omt', 'source-layer': 'water',
+      filter: ['!=', ['get', 'brunnel'], 'tunnel'],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-opacity': 0.7,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.5, 6, 1.1, 12, 1.5] } },
+    { id: 'sk-river', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 5,
+      filter: ['==', ['get', 'class'], 'river'],
+      paint: { 'line-color': '#9cc9e8', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.5, 12, 2] } },
+    { id: 'sk-roads', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 5,
+      filter: ['match', ['get', 'class'], ['motorway', 'trunk'], true, false],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#c9c2b2', 'line-opacity': 0.55,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 12, 1.6] } },
+    { id: 'sk-border-state', type: 'line', source: 'omt', 'source-layer': 'boundary', minzoom: 5,
+      filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
+      paint: { 'line-color': '#a7a9ad', 'line-opacity': 0.45, 'line-width': 0.6, 'line-dasharray': [2, 3] } },
+    { id: 'sk-border', type: 'line', source: 'omt', 'source-layer': 'boundary',
+      filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#7d8288', 'line-opacity': 0.75, 'line-dasharray': [3, 2],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 6, 1.1, 10, 1.4] } },
+    { id: 'sk-water-name', type: 'symbol', source: 'omt', 'source-layer': 'water_name',
+      filter: ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false],
+      layout: { 'text-field': SKETCH_NAME, 'text-font': ['Noto Sans Italic'], 'text-size': 12,
+        'text-letter-spacing': 0.15, 'text-max-width': 6 },
+      paint: { 'text-color': '#6fa3c8', 'text-halo-color': '#dcEFFB', 'text-halo-width': 1 } },
+    { id: 'sk-city', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 4,
+      filter: ['==', ['get', 'class'], 'city'],
+      layout: { 'text-field': SKETCH_NAME, 'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 10, 14], 'text-max-width': 8 },
+      paint: { 'text-color': '#6b7078', 'text-halo-color': PAPER, 'text-halo-width': 1.4 } },
+    { id: 'sk-country', type: 'symbol', source: 'omt', 'source-layer': 'place',
+      filter: ['all', ['==', ['get', 'class'], 'country'], ['<=', ['get', 'rank'], 2]],
+      layout: { 'text-field': SKETCH_NAME, 'text-font': ['Noto Sans Bold'], 'text-transform': 'uppercase',
+        'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 6, 14], 'text-letter-spacing': 0.22, 'text-max-width': 7 },
+      paint: { 'text-color': '#8b8f95', 'text-halo-color': PAPER, 'text-halo-width': 1.6 } },
+  ],
+};
+const isSketch = () => settings.style === 'sketch';
 // Resolve a style menu value to a URL or an inline spec.
-function styleSpec(value) { return value === 'satellite' ? SATELLITE_STYLE : value; }
+function styleSpec(value) {
+  if (value === 'satellite') return SATELLITE_STYLE;
+  if (value === 'sketch') return SKETCH_STYLE;
+  return value;
+}
 
 function initMap() {
+  // the Sketch labels draw Patrick Hand on canvas, which only works once it is loaded
+  try { if (document.fonts) document.fonts.load("400 22px 'Patrick Hand'", 'Aa Năm của mình ếộữỳ'); } catch (e) { /* ignore */ }   // sample text pulls in the Vietnamese subset too
   const initial = styleSpec(settings.style);
   const inline = typeof initial !== 'string';
   map = new maplibregl.Map({
@@ -438,6 +520,11 @@ function applyProjection() {
 function applySky() {
   try {
     if (!map.setSky) return;
+    if (isSketch()) {
+      map.setSky({ 'sky-color': '#eaf4fb', 'horizon-color': '#ffffff', 'fog-color': PAPER,
+        'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.4, 'atmosphere-blend': 0 });
+      return;
+    }
     map.setSky({
       'sky-color': '#0a1626',
       'horizon-color': '#16324c',
@@ -478,16 +565,20 @@ function addLayers() {
   const ensure = (lid, def) => { if (!map.getLayer(lid)) map.addLayer(def); };
 
   // faint dashed plan of the whole route (edit mode only)
+  const sk = isSketch();
   ensure('route-bg', { id: 'route-bg', type: 'line', source: 'route-bg',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#9aa6b2', 'line-width': 2, 'line-opacity': 0.28, 'line-dasharray': [1.5, 2.5] } });
+    paint: { 'line-color': sk ? '#5f6670' : '#9aa6b2', 'line-width': 2, 'line-opacity': sk ? 0.45 : 0.28, 'line-dasharray': [1.5, 2.5] } });
 
+  // glow only suits dark maps; on Sketch the casing becomes a dark ink outline
+  // (the core line's color still follows the accent)
   ensure('trail-glow', { id: 'trail-glow', type: 'line', source: 'trail',
-      layout: { 'line-cap': 'round', 'line-join': 'round', visibility: settings.glow ? 'visible' : 'none' },
+      layout: { 'line-cap': 'round', 'line-join': 'round', visibility: settings.glow && !sk ? 'visible' : 'none' },
       paint: { 'line-color': a, 'line-width': 14, 'line-opacity': 0.32, 'line-blur': 5 } });
   ensure('trail-casing', { id: 'trail-casing', type: 'line', source: 'trail',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': a, 'line-opacity': 0.5, 'line-width': 7.2, 'line-blur': 1.4 } });
+    paint: sk ? { 'line-color': INK, 'line-opacity': 0.9, 'line-width': 7 }
+              : { 'line-color': a, 'line-opacity': 0.5, 'line-width': 7.2, 'line-blur': 1.4 } });
   ensure('trail-core', { id: 'trail-core', type: 'line', source: 'trail',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': a, 'line-opacity': 1, 'line-width': 4.2 } });
@@ -500,9 +591,10 @@ function setSrc(sid, data) { const s = map.getSource(sid); if (s) s.setData(data
 // Reveal the trail up to `progress` (0..1 of total length) via a gradient step.
 function setTrailReveal(progress) {
   const p = clamp(progress, 0.0001, 1);
-  const grad = ['step', ['line-progress'], settings.accent, p, 'rgba(0,0,0,0)'];
+  const grad = c => ['step', ['line-progress'], c, p, 'rgba(0,0,0,0)'];
   for (const id of TRAIL_LAYERS) {
-    try { if (map.getLayer(id)) map.setPaintProperty(id, 'line-gradient', grad); } catch (e) { /* layer not ready */ }
+    const c = id === 'trail-casing' && isSketch() ? INK : settings.accent;
+    try { if (map.getLayer(id)) map.setPaintProperty(id, 'line-gradient', grad(c)); } catch (e) { /* layer not ready */ }
   }
 }
 
@@ -967,7 +1059,7 @@ function parseGeoJSON(text) {
 /* ---- trip persistence: autosave + GeoJSON export share one serializer ---- */
 const SAVE_KEY = 'triptrail:trip';
 const SETTING_KEYS = ['style', 'aspect', 'accent', 'globe', 'pitch', 'labels', 'roads', 'glow', 'pace', 'title', 'subtitle', 'watermark', 'format', 'quality', 'odometer'];
-const BRAND_MARK = 'made with TripTrail Wrapped';
+const BRAND_MARK = 'made with Footprint';
 
 // Re-encode an attached photo as a JPEG data URL, longest side capped.
 function photoData(img, maxSide, quality) {
@@ -1557,7 +1649,7 @@ function publishVideo(blob, ext) {
   const a = $('#btn-download');
   if (a.href.startsWith('blob:')) URL.revokeObjectURL(a.href);
   a.href = url;
-  a.download = `triptrail.${ext}`;
+  a.download = `footprint.${ext}`;
   $('#dl-label').textContent = `Download ${ext.toUpperCase()} (${(blob.size / 1048576).toFixed(1)} MB)`;
   a.classList.remove('hidden');
   toast(`Video ready as ${ext.toUpperCase()} — click "Download".`);
@@ -1682,6 +1774,7 @@ function startCompositor() {
     } else {
       ctx.clearRect(0, 0, out.width, out.height);   // transparent → live map shows through
     }
+    if (isSketch()) drawPaperGrain(ctx, out.width, out.height);
     drawScene(ctx, out.width, out.height, dpr);
   };
   map.on('render', compositeFn);
@@ -1699,6 +1792,23 @@ function startCompositor() {
 function stopCompositor() {
   compositorGen++;
   if (compositeFn) { map.off('render', compositeFn); compositeFn = null; }
+}
+
+// Faint paper grain over the Sketch map (baked into recordings too).
+let grainPattern = null;
+function drawPaperGrain(ctx, W, H) {
+  if (!grainPattern) {
+    const c = document.createElement('canvas'); c.width = c.height = 192;
+    const g = c.getContext('2d'), img = g.createImageData(192, 192);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() < 0.5 ? 0 : 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = Math.random() * 40;
+    }
+    g.putImageData(img, 0, 0);
+    grainPattern = ctx.createPattern(c, 'repeat');
+  }
+  ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = grainPattern; ctx.fillRect(0, 0, W, H); ctx.restore();
 }
 
 function project(lng, lat, dpr) { const p = map.project([lng, lat]); return [p.x * dpr, p.y * dpr]; }
@@ -1741,7 +1851,21 @@ function drawScene(ctx, W, H, dpr) {
     ctx.lineWidth = 2.5 * s; ctx.strokeStyle = '#fff'; ctx.stroke();
     ctx.beginPath(); ctx.arc(x, y, 11 * s, 0, Math.PI * 2);
     ctx.strokeStyle = hexA(accent, 0.45); ctx.lineWidth = 2 * s; ctx.stroke();
-    if (settings.labels) {
+    if (settings.labels && isSketch()) {
+      // handwritten name (Patrick Hand: has Vietnamese glyphs) on a paper tag with an ink outline
+      const fs = 22 * s;
+      ctx.font = `400 ${fs}px 'Patrick Hand', 'Bradley Hand', 'Segoe Print', cursive`;
+      const tw = ctx.measureText(st.name).width;
+      const px = 9 * s, py = 3 * s, lx = x + 12 * s, ly = y - fs - 4 * s;
+      ctx.save();
+      ctx.translate(lx, ly); ctx.rotate(-0.025);
+      roundRect(ctx, 0, 0, tw + px * 2, fs + py * 2, 6 * s);
+      ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.fill();
+      ctx.lineWidth = 1.4 * s; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = INK; ctx.textBaseline = 'middle';
+      ctx.fillText(st.name, px, (fs + py * 2) / 2 + 1 * s);
+      ctx.restore();
+    } else if (settings.labels) {
       const fs = 15 * s;
       ctx.font = `700 ${fs}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
       const tw = ctx.measureText(st.name).width;
@@ -1839,13 +1963,22 @@ function drawScene(ctx, W, H, dpr) {
   if (anim.titleAlpha > 0.01) {
     ctx.save();
     ctx.globalAlpha = anim.titleAlpha;
-    ctx.fillStyle = 'rgba(7,10,14,.45)'; ctx.fillRect(0, 0, W, H);
+    const sk = isSketch();
+    ctx.fillStyle = sk ? 'rgba(251,250,246,.72)' : 'rgba(7,10,14,.45)'; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = anim.titleAlpha;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff';
-    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 18 * s;
-    const tfs = (settings.aspect === '9:16' ? 46 : 54) * s;
-    ctx.font = `800 ${tfs}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+    ctx.fillStyle = sk ? INK : '#fff';
+    ctx.shadowColor = sk ? 'transparent' : 'rgba(0,0,0,.5)'; ctx.shadowBlur = 18 * s;
+    const tfs = (settings.aspect === '9:16' ? 46 : 54) * s * (sk ? 1.3 : 1);
+    ctx.font = sk ? `400 ${tfs}px 'Patrick Hand', 'Bradley Hand', 'Segoe Print', cursive`
+                  : `800 ${tfs}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+    // handwriting is wide: shrink a short title to one line rather than wrap it
+    if (sk) {
+      let f = tfs;
+      while (f > tfs * 0.62 && ctx.measureText(settings.title || '').width > W * 0.86) {
+        f *= 0.94; ctx.font = `400 ${f}px 'Patrick Hand', 'Bradley Hand', 'Segoe Print', cursive`;
+      }
+    }
     wrapText(ctx, settings.title || '', W / 2, H / 2 - tfs * 0.2, W * 0.86, tfs * 1.15);
     if (settings.subtitle) {
       ctx.shadowBlur = 10 * s;
@@ -1933,7 +2066,7 @@ function drawScene(ctx, W, H, dpr) {
   if (settings.brand) {
     const fs = 13 * s;
     ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
-    ctx.globalAlpha = 0.85; ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 0.85; ctx.fillStyle = isSketch() ? INK : '#fff'; ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'right';
     ctx.fillText(BRAND_MARK, W - 22 * s, settings.watermark ? H - 44 * s : H - 22 * s);
     ctx.textAlign = 'left'; ctx.globalAlpha = 1;
@@ -1943,7 +2076,7 @@ function drawScene(ctx, W, H, dpr) {
   if (settings.watermark) {
     const fs = 14 * s;
     ctx.font = `600 ${fs}px system-ui, sans-serif`;
-    ctx.globalAlpha = 0.8; ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 0.8; ctx.fillStyle = isSketch() ? INK : '#fff'; ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'right';
     ctx.fillText(settings.watermark, W - 22 * s, H - 22 * s);
     ctx.textAlign = 'left'; ctx.globalAlpha = 1;
@@ -2121,11 +2254,14 @@ function setSaveState(kind, text) {
 function applyAccent() {
   document.documentElement.style.setProperty('--accent', settings.accent);
   syncControls();
-  TRAIL_LAYERS.forEach(lid => { if (map && map.getLayer(lid)) map.setPaintProperty(lid, 'line-color', settings.accent); });
+  TRAIL_LAYERS.forEach(lid => {
+    if (lid === 'trail-casing' && isSketch()) return;   // stays ink
+    if (map && map.getLayer(lid)) map.setPaintProperty(lid, 'line-color', settings.accent);
+  });
 }
 // toggled in place — reloading the whole style just for this refetched every tile
 function applyGlow() {
-  if (map && map.getLayer('trail-glow')) map.setLayoutProperty('trail-glow', 'visibility', settings.glow ? 'visible' : 'none');
+  if (map && map.getLayer('trail-glow')) map.setLayoutProperty('trail-glow', 'visibility', settings.glow && !isSketch() ? 'visible' : 'none');
 }
 
 function setControls(playing) {

@@ -429,7 +429,7 @@ body.nav-hidden #sidebar{margin-left:-361px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 
-/* ===================== TripTrail Wrapped: 3-step wizard ===================== */
+/* ===================== Footprint: drop-the-album flow ===================== */
 .wiz { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5,7,10,.72); backdrop-filter: blur(6px); padding: 16px; }
 .wiz.hidden { display: none; }
 .wiz-card { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #12151a; color: #e8ecf1; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 14px; }
@@ -455,3 +455,15 @@ body.nav-hidden #sidebar{margin-left:-361px}
 .wiz-radio { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; cursor: pointer; }
 .wiz-foot { display: flex; justify-content: space-between; }
 .wiz .invisible { visibility: hidden; }
+
+.wiz-drop { border: 2px dashed rgba(255,255,255,.18); border-radius: 16px; padding: 26px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: border-color .15s, background-color .15s; }
+.wiz-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.wiz-drop-ic { font-size: 40px; }
+.wiz-drop b { font-size: 16px; }
+.wiz-drop .btnrow { justify-content: center; }
+.wiz-block { margin: 6px 0 12px; }
+.wiz-modes.two { grid-template-columns: repeat(2, 1fr); margin-top: 8px; }
+.wiz-modes button.on { border-color: var(--accent); }
+.wiz-leg { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; margin: 8px 0; }
+.wiz-leg select, .wiz-dateinp { padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); background: #0b0d10; color: inherit; font-size: 12px; }
+.wiz-row .wiz-dateinp { width: 100%; }

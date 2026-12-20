@@ -23,15 +23,16 @@
 
 ---
 
-## ✨ TripTrail Wrapped (this fork)
+## 👣 Footprint (this fork)
 
-A 3-step flow on top of TripTrail for a "year in travel" video:
+**Footprint** is a fork of [TripTrail](https://github.com/Fangyuan025/triptrail) by Fangyuan Lin (MIT licence, kept in `LICENSE`). It turns a photo album into a "year in travel" video in one step:
 
-1. **Choose how you travel**: plane, motorbike or car. Legs too long to drive become flights; very short plane legs become drives.
-2. **Drop your photo album**: GPS and date are read from each photo (JPEG and iPhone HEIC, via [exifr](https://github.com/MikeKovarik/exifr)). Photos taken close together become one stop, with one photo per stop and the pin placed exactly where it was taken. Place names come from OpenStreetMap. Photos without a location (for example, saved from chat apps) are listed so you can type where they were taken.
-3. **Preview and export**: 9:16 by default, a running **km counter**, and music either from your own file or left out so you can add a trending sound on TikTok, Instagram or Facebook.
+1. **Drop the album** (photos or a whole folder) on the page, or pick them. GPS and time are read from each photo (JPEG and iPhone HEIC, via [exifr](https://github.com/MikeKovarik/exifr)).
+2. **Footprint fills in the rest**: photos taken close together become one stop; the sharpest, best-exposed photo of each stop is picked; each leg's transport is guessed from its speed (faster than ~250 km/h between photos, or longer than 1,200 km, is a flight); photos with no GPS taken within 3 hours of a located photo share its place; the title is "Năm {year} của mình" with stops, km and countries underneath.
+3. **It only asks what is really missing**: photos it could not place (with an optional date when the photo has none), legs of 600–1,200 km that could be either a flight or a drive, and, once, whether you travel by motorbike or car (remembered for next time). With nothing missing, this screen is skipped.
+4. **A 9:16 MP4 is rendered and downloaded** automatically (`Footprint-<year>.mp4`), on the bright hand-drawn **Sketch** map, with a running km counter and no music, so you can add a trending sound on TikTok, Instagram or Facebook.
 
-The wizard is in Vietnamese and English. Free exports carry a small "made with TripTrail Wrapped" mark. The *Remove watermark* button opens `WRAP.proUrl` in `wrapped.js`, which is empty until payments are set up.
+The flow is in Vietnamese and English. Free exports carry a small "made with Footprint" mark. The *Remove watermark* button opens `WRAP.proUrl` in `wrapped.js`, which is empty until payments are set up.
 
 Photos never leave the browser. Only stop coordinates, and any place names you type, are sent to Nominatim (max 1 request per second).
 

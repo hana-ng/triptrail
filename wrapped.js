@@ -1,9 +1,10 @@
 /* ============================================================================
-   TripTrail Wrapped — "3 steps to your travel video"
-   1. choose how you travel (plane / motorbike / car)
-   2. drop your photo album: GPS + date are read from each photo (EXIF), photos
-      are grouped into stops, one photo per stop, place names are looked up
-   3. preview / export (9:16, running km counter, optional music)
+   Footprint — "drop your album, get your travel video"
+   One step: drop an album (or a folder). GPS + time are read from each photo
+   (EXIF), photos are grouped into stops, the best photo of each stop is
+   picked, the transport of each leg is guessed from its speed, photos with no
+   GPS borrow the place of a photo taken a few hours apart. Only data that is
+   really missing is asked for; then a 9:16 MP4 is rendered and downloaded.
    Photos never leave the browser; only stop coordinates are sent to
    OpenStreetMap Nominatim to get place names (and place names you type, to
    find photos that have no location).
@@ -14,6 +15,11 @@ const WRAP = {
   groupKm: 30,          // consecutive photos closer than this are one stop
   longLegKm: 1200,      // motorbike/car legs longer than this become flights
   shortLegKm: 200,      // plane legs shorter than this become drives
+  roadKm: 150,          // legs shorter than this are always by road
+  planeKmh: 250,        // faster than this between two photos = a flight…
+  planeMinKm: 350,      // …but only on legs at least this long
+  askKm: 600,           // slower legs longer than this are ambiguous: ask
+  guessHours: 3,        // a photo with no GPS taken this close to one with GPS shares its place
   maxPhotoSide: 1280,   // photos are downscaled before they go on the map
   proUrl: '',           // checkout link for removing the watermark (set when payments exist)
 };
@@ -21,24 +27,27 @@ const WRAP = {
 /* ---------------------------------------------------------------- i18n */
 const I18N = {
   vi: {
-    'wiz.title': 'Video hành trình của bạn trong 3 bước',
-    'wiz.s1': 'Bạn đi bằng gì?',
-    'wiz.s1.hint': 'Chặng quá xa để chạy xe sẽ tự chuyển sang máy bay.',
-    'mode.plane': 'Máy bay', 'mode.motorcycle': 'Xe máy', 'mode.car': 'Ô tô',
-    'wiz.s2': 'Chọn ảnh trong album',
-    'wiz.s2.hint': 'Dùng ảnh gốc từ điện thoại để giữ vị trí GPS. Ảnh tải về từ Zalo, Messenger thường đã mất vị trí. Ảnh chỉ xử lý trên máy bạn, không tải lên đâu cả.',
-    'wiz.pick': 'Chọn ảnh', 'wiz.reading': 'Đang đọc ảnh… {n}/{t}',
+    'wiz.title': 'Footprint — thả album, nhận video',
+    'wiz.drop': 'Kéo thả album ảnh vào đây',
+    'wiz.drop.hint': 'Dùng ảnh gốc từ điện thoại để giữ vị trí GPS và giờ chụp. Footprint tự đọc, tự gom điểm dừng, tự chọn phương tiện và xuất video 9:16. Ảnh chỉ xử lý trên máy bạn, không tải lên đâu cả.',
+    'wiz.pick': 'Chọn ảnh', 'wiz.pickdir': 'Chọn cả thư mục',
+    'wiz.reading': 'Đang đọc ảnh… {n}/{t}',
     'wiz.naming': 'Đang tìm tên địa điểm… {n}/{t}',
+    'wiz.picking': 'Đang chọn ảnh đẹp nhất…',
     'wiz.found': '{p} ảnh có vị trí → {s} điểm dừng.',
-    'wiz.nogps': '{n} ảnh không có vị trí. Gõ nơi chụp để thêm vào, hoặc để trống để bỏ qua:',
+    'wiz.guessed': '{n} ảnh không có GPS đã được gán theo ảnh chụp gần giờ đó.',
+    'wiz.ask': 'Còn thiếu vài thông tin',
+    'wiz.ask.road': 'Đi đường bộ bạn thường dùng gì?',
+    'wiz.ask.legs': 'Những chặng này đi bằng gì?',
+    'wiz.ask.nogps': '{n} ảnh không có vị trí. Gõ nơi chụp, hoặc để trống để bỏ qua:',
     'wiz.where': 'Chụp ở đâu? (vd: Hà Nội)',
-    'wiz.s3': 'Xem và tải video',
-    'wiz.preview': 'Xem trước', 'wiz.export': 'Xuất video MP4',
-    'wiz.music': 'Nhạc nền', 'wiz.music.none': 'Không nhạc — thêm nhạc trend trên TikTok/IG/FB sau',
-    'wiz.music.own': 'Chọn file nhạc của bạn',
-    'wiz.next': 'Tiếp', 'wiz.back': 'Quay lại', 'wiz.close': 'Đóng', 'wiz.open': '3 bước',
-    'wiz.title.default': 'Hành trình {y} của tôi',
-    'wiz.sub': '{km} km · {c} điểm đến · {n} quốc gia',
+    'wiz.nodate': 'không rõ ngày',
+    'wiz.leg.plane': 'Máy bay', 'wiz.leg.road': 'Đường bộ',
+    'mode.plane': 'Máy bay', 'mode.motorcycle': 'Xe máy', 'mode.car': 'Ô tô',
+    'wiz.go': 'Làm video', 'wiz.preview': 'Chỉ xem trước',
+    'wiz.close': 'Đóng', 'wiz.open': 'Thả album',
+    'wiz.title.default': 'Năm {y} của mình',
+    'wiz.sub': '{c} điểm · {km} km · {n} quốc gia',
     'wiz.err.none': 'Không ảnh nào có vị trí. Hãy dùng ảnh gốc, hoặc gõ nơi chụp cho từng ảnh.',
     'wiz.err.two': 'Cần ít nhất 2 điểm dừng để làm video.',
     'pro.remove': 'Bỏ watermark',
@@ -46,24 +55,27 @@ const I18N = {
     'odo': 'Bộ đếm km',
   },
   en: {
-    'wiz.title': 'Your travel video in 3 steps',
-    'wiz.s1': 'How did you travel?',
-    'wiz.s1.hint': 'Legs too long to drive switch to flights automatically.',
-    'mode.plane': 'Plane', 'mode.motorcycle': 'Motorbike', 'mode.car': 'Car',
-    'wiz.s2': 'Pick photos from your album',
-    'wiz.s2.hint': 'Use original phone photos so their GPS location is kept. Photos saved from chat apps usually lose it. Photos stay on your device.',
-    'wiz.pick': 'Choose photos', 'wiz.reading': 'Reading photos… {n}/{t}',
+    'wiz.title': 'Footprint — drop your album, get your video',
+    'wiz.drop': 'Drop your photo album here',
+    'wiz.drop.hint': 'Use original phone photos so their GPS and time are kept. Footprint reads them, groups stops, picks the transport and exports a 9:16 video. Photos stay on your device.',
+    'wiz.pick': 'Choose photos', 'wiz.pickdir': 'Choose a folder',
+    'wiz.reading': 'Reading photos… {n}/{t}',
     'wiz.naming': 'Looking up places… {n}/{t}',
+    'wiz.picking': 'Picking the best photos…',
     'wiz.found': '{p} photos with location → {s} stops.',
-    'wiz.nogps': '{n} photos have no location. Type where each was taken, or leave it empty to skip:',
+    'wiz.guessed': '{n} photos with no GPS were placed from photos taken around the same time.',
+    'wiz.ask': 'A few things are missing',
+    'wiz.ask.road': 'On the road, how do you usually travel?',
+    'wiz.ask.legs': 'How did you travel these legs?',
+    'wiz.ask.nogps': '{n} photos have no location. Type where each was taken, or leave it empty to skip:',
     'wiz.where': 'Where? (e.g. Hanoi)',
-    'wiz.s3': 'Preview and download',
-    'wiz.preview': 'Preview', 'wiz.export': 'Export MP4',
-    'wiz.music': 'Music', 'wiz.music.none': 'No music — add a trending sound on TikTok/IG/FB',
-    'wiz.music.own': 'Use my own music file',
-    'wiz.next': 'Next', 'wiz.back': 'Back', 'wiz.close': 'Close', 'wiz.open': '3 steps',
-    'wiz.title.default': 'My {y} travels',
-    'wiz.sub': '{km} km · {c} places · {n} countries',
+    'wiz.nodate': 'no date',
+    'wiz.leg.plane': 'Plane', 'wiz.leg.road': 'Road',
+    'mode.plane': 'Plane', 'mode.motorcycle': 'Motorbike', 'mode.car': 'Car',
+    'wiz.go': 'Make my video', 'wiz.preview': 'Preview only',
+    'wiz.close': 'Close', 'wiz.open': 'Drop album',
+    'wiz.title.default': 'My {y} in travel',
+    'wiz.sub': '{c} places · {km} km · {n} countries',
     'wiz.err.none': 'No photo has a location. Use original photos, or type where each was taken.',
     'wiz.err.two': 'You need at least 2 stops for a video.',
     'pro.remove': 'Remove watermark',
@@ -92,7 +104,7 @@ const loadHeic = () => heicPromise || (heicPromise = loadScript('vendor/heic2any
 const isHeic = f => /image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
 
 async function readMeta(file) {
-  let lat = null, lng = null, when = null;
+  let lat = null, lng = null, when = null, hasDate = false;
   try {
     const m = await exifr.parse(file, { gps: true, tiff: true, exif: true, xmp: false, icc: false, iptc: false });
     if (m) {
@@ -100,8 +112,9 @@ async function readMeta(file) {
       when = m.DateTimeOriginal || m.CreateDate || m.ModifyDate || null;
     }
   } catch (e) { /* unreadable metadata: treated as no location */ }
-  if (!(when instanceof Date) || isNaN(when)) when = new Date(file.lastModified || Date.now());
-  return { file, lat, lng, when };
+  if (when instanceof Date && !isNaN(when)) hasDate = true;
+  else when = new Date(file.lastModified || Date.now());
+  return { file, lat, lng, when, hasDate };
 }
 
 // Decode a photo (HEIC too) and downscale it to a JPEG blob URL.
@@ -141,10 +154,11 @@ function groupIntoStops(items) {
     else groups.push({ lat: it.lat, lng: it.lng, items: [it] });
   }
   for (const g of groups) {
-    // one photo per stop: the largest file is usually the sharpest, most detailed shot;
-    // the pin goes exactly where that photo was taken (no averaging)
+    // provisional pick (largest file); pickBest() refines it. The pin goes
+    // where the first photo with real GPS was taken.
     g.pick = g.items.reduce((a, b) => (b.file.size > a.file.size ? b : a));
-    g.lat = g.pick.lat; g.lng = g.pick.lng; g.when = g.pick.when;
+    const anchor = g.items.find(m => !m.guessed) || g.items[0];
+    g.lat = anchor.lat; g.lng = anchor.lng; g.when = g.items[0].when;
   }
   return groups;
 }
@@ -154,31 +168,122 @@ async function nominatim(url) {
   const wait = lastNominatim + 1100 - Date.now();       // usage policy: max 1 request / second
   if (wait > 0) await sleep(wait);
   lastNominatim = Date.now();
-  const r = await fetch(url, { headers: { 'Accept-Language': LANG } });
+  const r = await fetch(url, { headers: { 'Accept-Language': `${LANG},en` } });   // en when there's no local-language name
   return r.json();
 }
 async function placeName(lat, lng) {
   try {
-    const j = await nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${lat}&lon=${lng}`);
-    const a = j.address || {};
-    return { name: a.city || a.town || a.village || a.municipality || a.county || a.state || j.name || '', country: a.country_code || '' };
+    const j = await nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&namedetails=1&lat=${lat}&lon=${lng}`);
+    const a = j.address || {}, nd = j.namedetails || {};
+    let raw = a.city || a.town || a.village || a.municipality || a.county || a.state || j.name || '';
+    // a name in a script viewers may not read (Arabic, Thai…) → its English name
+    if (raw && !latin(raw)) raw = nd[`name:${LANG}`] || nd['name:en'] || nd.int_name || nd['name:fr'] || await latinName(raw, lat, lng) || raw;
+    // "Tỉnh Ninh Bình" → "Ninh Bình", "Xã Thuận Hòa" → "Thuận Hòa"
+    const name = raw.replace(/^(Thành phố|Tỉnh|Huyện|Thị xã|Thị trấn|Quận|Phường|Xã)\s+/i, '');
+    return { name, country: a.country_code || '' };
   } catch (e) { return { name: '', country: '' }; }
 }
-async function findPlace(q) {
+const latin = t => /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/.test(t);
+// The Latin-script name of a place found by its local name, nearest to lat/lng.
+async function latinName(local, lat, lng) {
   try {
-    const j = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(q)}`);
-    if (!j[0]) return null;
-    return { lat: parseFloat(j[0].lat), lng: parseFloat(j[0].lon), name: q, country: (j[0].address || {}).country_code || '' };
+    const j = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&namedetails=1&q=${encodeURIComponent(local)}`);
+    const near = j.filter(r => haversine([lng, lat], [+r.lon, +r.lat]) < 40)
+      .map(r => r.namedetails || {}).map(n => n[`name:${LANG}`] || n['name:en'] || n.int_name || n['name:fr']).filter(Boolean);
+    return near[0] || '';
+  } catch (e) { return ''; }
+}
+
+// A typed place: among the top matches, prefer the country the trip was in
+// around that date, then any country the trip went to, then the most
+// important place (a province over a village of the same name).
+async function findPlace(q, hint = '') {
+  try {
+    const j = await nominatim(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&q=${encodeURIComponent(q)}`);
+    if (!j.length) return null;
+    const cc = r => (r.address || {}).country_code || '';
+    const trip = new Set(wiz.groups.map(g => g.country).filter(Boolean));
+    let pool = hint ? j.filter(r => cc(r) === hint) : [];
+    if (!pool.length) pool = j.filter(r => trip.has(cc(r)));
+    if (!pool.length) pool = j;
+    const best = pool.slice().sort((a, b) => (b.importance || 0) - (a.importance || 0))[0];
+    return { lat: parseFloat(best.lat), lng: parseFloat(best.lon), name: q, country: cc(best) };
   } catch (e) { return null; }
 }
-
-function legMode(transport, km) {
-  if (transport === 'plane') return km < WRAP.shortLegKm ? 'car' : 'plane';
-  return km > WRAP.longLegKm ? 'plane' : transport;
+// country of the stop visited closest in time to a date
+function countryNear(when) {
+  let best = null, bd = Infinity;
+  for (const g of wiz.groups) for (const m of g.items) {
+    if (m.typedName) continue;
+    const d = Math.abs(m.when - when); if (d < bd) { bd = d; best = g; }
+  }
+  return best && bd < 4 * 86400e3 ? best.country : '';
 }
 
+/* ---------------------------------------------------------------- smart guesses */
+const isImage = f => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|hei[cf])$/i.test(f.name);
+
+// Photos with no GPS borrow the place of the photo with GPS taken closest in
+// time, if that one is at most WRAP.guessHours away.
+function guessPlaces() {
+  const ok = wiz.located.filter(m => !m.guessed);
+  let n = 0;
+  for (const m of wiz.unplaced) {
+    if (!m.hasDate || !ok.length) continue;
+    let best = null, bd = Infinity;
+    for (const o of ok) { const d = Math.abs(o.when - m.when); if (d < bd) { bd = d; best = o; } }
+    if (best && bd <= WRAP.guessHours * 3600e3) { m.lat = best.lat; m.lng = best.lng; m.guessed = true; n++; }
+  }
+  wiz.located = wiz.located.concat(wiz.unplaced.filter(m => m.lat != null));
+  wiz.unplaced = wiz.unplaced.filter(m => m.lat == null);
+  return n;
+}
+
+// Sharp, well-exposed photos win. Scores a few of the largest files on a tiny
+// decode; files the browser can't decode quickly (HEIC in Chrome) keep size order.
+async function photoScore(file) {
+  try {
+    const bmp = await createImageBitmap(file, { resizeWidth: 160, resizeQuality: 'medium' });
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    const d = g.getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height;
+    const L = new Float32Array(w * h);
+    let mean = 0;
+    for (let i = 0; i < w * h; i++) { L[i] = (d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114) / 255; mean += L[i]; }
+    mean /= w * h;
+    let sharp = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      sharp += Math.abs(4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w]);
+    }
+    sharp /= (w - 2) * (h - 2);
+    return sharp * (1 - Math.min(1, Math.abs(mean - 0.5) * 1.4));
+  } catch (e) { return null; }
+}
+async function pickBest(g) {
+  const cands = g.items.filter(m => !m.guessed).sort((a, b) => b.file.size - a.file.size).slice(0, 6);
+  if (cands.length < 2) { if (cands[0]) g.pick = cands[0]; return; }
+  let best = null, bs = -1;
+  for (const m of cands) { const sc = await photoScore(m.file); if (sc != null && sc > bs) { bs = sc; best = m; } }
+  g.pick = best || cands[0];
+}
+
+// Leg transport from distance and the time between the last photo at A and
+// the first at B: 'plane', 'road', or 'ask' when it could be either.
+function classifyLeg(a, b) {
+  const km = haversine([a.lng, a.lat], [b.lng, b.lat]);
+  const last = Math.max(...a.items.map(m => +m.when)), first = Math.min(...b.items.map(m => +m.when));
+  const hours = Math.max(0.01, (first - last) / 3600e3);
+  if (km < WRAP.roadKm) return { km, kind: 'road' };
+  if (km > WRAP.longLegKm || (km >= WRAP.planeMinKm && km / hours > WRAP.planeKmh)) return { km, kind: 'plane' };
+  if (km > WRAP.askKm) return { km, kind: 'ask' };
+  return { km, kind: 'road' };
+}
+const legKey = (a, b) => `${a.name}|${b.name}`;
+const roadMode = () => localStorage.getItem('footprint:road');
+
 /* ---------------------------------------------------------------- wizard UI */
-const wiz = { step: 1, transport: localStorage.getItem('triptrail:transport') || 'plane', located: [], unplaced: [] };
+const wiz = { step: 'drop', located: [], unplaced: [], groups: [], legs: {}, guessedN: 0, autoDownload: false, year: new Date().getFullYear() };
 
 function buildWizard() {
   const el = document.createElement('div');
@@ -191,61 +296,78 @@ function buildWizard() {
         <div class="wiz-lang"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
         <button class="wiz-x" aria-label="close">✕</button>
       </header>
-      <ol class="wiz-steps"><li data-s="1">1</li><li data-s="2">2</li><li data-s="3">3</li></ol>
-      <section data-step="1">
-        <h3 data-t="wiz.s1"></h3>
-        <div class="wiz-modes">
-          <button data-mode="plane"><span>✈️</span><b data-t="mode.plane"></b></button>
-          <button data-mode="motorcycle"><span>🛵</span><b data-t="mode.motorcycle"></b></button>
-          <button data-mode="car"><span>🚗</span><b data-t="mode.car"></b></button>
+      <section data-step="drop">
+        <div id="wiz-drop" class="wiz-drop">
+          <div class="wiz-drop-ic">📸</div>
+          <b data-t="wiz.drop"></b>
+          <p class="hint" data-t="wiz.drop.hint"></p>
+          <div class="btnrow">
+            <button id="wiz-pick" class="btn btn-accent" data-t="wiz.pick"></button>
+            <button id="wiz-pickdir" class="btn btn-ghost" data-t="wiz.pickdir"></button>
+          </div>
         </div>
-        <p class="hint" data-t="wiz.s1.hint"></p>
-      </section>
-      <section data-step="2">
-        <h3 data-t="wiz.s2"></h3>
-        <p class="hint" data-t="wiz.s2.hint"></p>
-        <button id="wiz-pick" class="btn btn-accent btn-block" data-t="wiz.pick"></button>
         <input id="wiz-files" type="file" accept="image/*,.heic,.heif" multiple class="hidden" />
+        <input id="wiz-dir" type="file" webkitdirectory multiple class="hidden" />
         <p id="wiz-status" class="wiz-status"></p>
-        <div id="wiz-unplaced" class="wiz-unplaced"></div>
       </section>
-      <section data-step="3">
-        <h3 data-t="wiz.s3"></h3>
-        <p id="wiz-summary" class="wiz-status"></p>
-        <span class="lbl" data-t="wiz.music"></span>
-        <label class="wiz-radio"><input type="radio" name="wiz-music" value="none" checked /> <span data-t="wiz.music.none"></span></label>
-        <label class="wiz-radio"><input type="radio" name="wiz-music" value="own" /> <span data-t="wiz.music.own"></span></label>
-        <label class="switch-row"><span data-t="odo"></span><input id="wiz-odo" type="checkbox" class="switch" checked /></label>
+      <section data-step="ask">
+        <h3 data-t="wiz.ask"></h3>
+        <p id="wiz-ask-note" class="wiz-status"></p>
+        <div id="wiz-ask-road" class="wiz-block">
+          <span class="lbl" data-t="wiz.ask.road"></span>
+          <div class="wiz-modes two">
+            <button data-road="motorcycle"><span>🛵</span><b data-t="mode.motorcycle"></b></button>
+            <button data-road="car"><span>🚗</span><b data-t="mode.car"></b></button>
+          </div>
+        </div>
+        <div id="wiz-ask-legs" class="wiz-block"></div>
+        <div id="wiz-unplaced" class="wiz-unplaced wiz-block"></div>
         <div class="btnrow">
           <button id="wiz-preview" class="btn btn-ghost" data-t="wiz.preview"></button>
-          <button id="wiz-export" class="btn btn-accent" data-t="wiz.export"></button>
+          <button id="wiz-go" class="btn btn-accent" data-t="wiz.go"></button>
         </div>
       </section>
-      <footer class="wiz-foot">
-        <button id="wiz-back" class="btn btn-ghost" data-t="wiz.back"></button>
-        <button id="wiz-next" class="btn btn-accent" data-t="wiz.next"></button>
-      </footer>
     </div>`;
   document.body.appendChild(el);
 
   el.querySelector('.wiz-x').onclick = closeWizard;
   el.addEventListener('click', e => { if (e.target === el) closeWizard(); });
   el.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { LANG = b.dataset.lang; localStorage.setItem('triptrail:lang', LANG); paintWizard(); });
-  el.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-    wiz.transport = b.dataset.mode; localStorage.setItem('triptrail:transport', wiz.transport);
-    applyTransport(); paintWizard();
-  });
+  el.querySelectorAll('[data-road]').forEach(b => b.onclick = () => { wiz.road = b.dataset.road; paintWizard(); });
   $('#wiz-pick').onclick = () => $('#wiz-files').click();
-  $('#wiz-files').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importAlbum(fs); };
-  $('#wiz-back').onclick = () => { wiz.step = Math.max(1, wiz.step - 1); paintWizard(); };
-  $('#wiz-next').onclick = nextStep;
-  el.querySelectorAll('input[name="wiz-music"]').forEach(r => r.onchange = () => {
-    if (r.value === 'own' && r.checked) $('#file-music').click();
-    if (r.value === 'none' && r.checked) $('#btn-music-clear').click();
+  $('#wiz-pickdir').onclick = () => $('#wiz-dir').click();
+  const onPick = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importAlbum(fs); };
+  $('#wiz-files').onchange = onPick;
+  $('#wiz-dir').onchange = onPick;
+  $('#wiz-go').onclick = () => finishAsk(true);
+  $('#wiz-preview').onclick = () => finishAsk(false);
+
+  // drop photos or whole folders anywhere on the page
+  const dz = $('#wiz-drop');
+  document.addEventListener('dragover', e => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); dz.classList.add('over'); } });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) dz.classList.remove('over'); });
+  document.addEventListener('drop', async e => {
+    if (!e.dataTransfer || !e.dataTransfer.items) return;
+    e.preventDefault(); dz.classList.remove('over');
+    const files = await droppedFiles(e.dataTransfer.items);
+    if (files.length) { openWizard('drop'); importAlbum(files); }
   });
-  $('#wiz-odo').onchange = e => { settings.odometer = e.target.checked; scheduleSave(); };
-  $('#wiz-preview').onclick = () => { closeWizard(); play(false); };
-  $('#wiz-export').onclick = () => { closeWizard(); $('#btn-download').classList.add('hidden'); play(true); };
+}
+
+// Files from a drop, walking into dropped folders.
+async function droppedFiles(items) {
+  const out = [], entries = [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const walk = async en => {
+    if (en.isFile) { out.push(await new Promise((r, j) => en.file(r, j))); return; }
+    const rd = en.createReader();
+    for (;;) {
+      const batch = await new Promise((r, j) => rd.readEntries(r, j));
+      if (!batch.length) break;
+      for (const c of batch) await walk(c);
+    }
+  };
+  for (const en of entries) { try { await walk(en); } catch (e) { /* unreadable entry */ } }
+  return out;
 }
 
 function paintWizard() {
@@ -253,34 +375,21 @@ function paintWizard() {
   $('#wiz-h').textContent = T('wiz.title');
   el.querySelectorAll('[data-t]').forEach(n => n.textContent = T(n.dataset.t));
   el.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
-  el.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === wiz.transport));
-  el.querySelectorAll('section[data-step]').forEach(s => s.classList.toggle('hidden', +s.dataset.step !== wiz.step));
-  el.querySelectorAll('.wiz-steps li').forEach(li => li.classList.toggle('on', +li.dataset.s <= wiz.step));
-  $('#wiz-back').classList.toggle('invisible', wiz.step === 1);
-  $('#wiz-next').classList.toggle('hidden', wiz.step === 3);
-  $('#wiz-odo').checked = settings.odometer;
-  el.querySelectorAll('.wiz-unplaced input').forEach(i => i.placeholder = T('wiz.where'));
-  if (wiz.step === 3) $('#wiz-summary').textContent = tripSummary();
+  el.querySelectorAll('[data-road]').forEach(b => b.classList.toggle('on', b.dataset.road === wiz.road));
+  el.querySelectorAll('section[data-step]').forEach(s => s.classList.toggle('hidden', s.dataset.step !== wiz.step));
+  el.querySelectorAll('.wiz-unplaced input[type=text]').forEach(i => i.placeholder = T('wiz.where'));
   paintChrome();
 }
 
-function openWizard(step = 1) { wiz.step = step; paintWizard(); $('#wizard').classList.remove('hidden'); }
+function openWizard(step = 'drop') { wiz.step = step; paintWizard(); $('#wizard').classList.remove('hidden'); }
 function closeWizard() { $('#wizard').classList.add('hidden'); }
 
-async function nextStep() {
-  if (wiz.step === 2) {
-    const ok = await placeTyped();
-    if (!ok) return;
-    if (stops.length < 2) { $('#wiz-status').textContent = T('wiz.err.two'); return; }
-  }
-  wiz.step = Math.min(3, wiz.step + 1);
-  paintWizard();
-}
-
 /* ---------------------------------------------------------------- album import */
-async function importAlbum(files) {
+async function importAlbum(all) {
+  const files = all.filter(isImage);
   const status = $('#wiz-status');
-  $('#wiz-unplaced').innerHTML = '';
+  wiz.step = 'drop'; paintWizard();
+  wiz.legs = {};
   const metas = [];
   for (let i = 0; i < files.length; i++) {
     status.textContent = T('wiz.reading', { n: i + 1, t: files.length });
@@ -288,103 +397,160 @@ async function importAlbum(files) {
   }
   wiz.located = metas.filter(m => m.lat != null);
   wiz.unplaced = metas.filter(m => m.lat == null);
-  await rebuildStops();
-  status.textContent = wiz.located.length ? T('wiz.found', { p: wiz.located.length, s: stops.length }) : T('wiz.err.none');
-  renderUnplaced();
+  wiz.guessedN = guessPlaces();
+  if (!wiz.located.length) { status.textContent = T('wiz.err.none'); renderAsk(); return; }
+  await groupAndName();
+  status.textContent = T('wiz.found', { p: wiz.located.length, s: wiz.groups.length });
+  if (needsAsking()) renderAsk();
+  else await makeVideo(true);
 }
 
-function renderUnplaced() {
-  const box = $('#wiz-unplaced');
-  box.innerHTML = '';
-  if (!wiz.unplaced.length) return;
-  const p = document.createElement('p'); p.className = 'hint';
-  p.textContent = T('wiz.nogps', { n: wiz.unplaced.length });
-  box.appendChild(p);
-  wiz.unplaced.forEach((m, i) => {
-    const row = document.createElement('div'); row.className = 'wiz-row';
-    const th = document.createElement('img'); th.alt = '';
-    photoUrl(m.file).then(u => { th.src = u; m.thumb = u; }).catch(() => {});
-    const d = document.createElement('span'); d.className = 'wiz-date';
-    d.textContent = m.when.toLocaleDateString(LANG === 'vi' ? 'vi-VN' : 'en-GB');
-    const inp = document.createElement('input'); inp.type = 'text'; inp.dataset.i = i; inp.placeholder = T('wiz.where');
-    row.append(th, d, inp); box.appendChild(row);
-  });
-}
-
-// Geocode the places typed for photos without GPS, then rebuild the stops.
-async function placeTyped() {
-  const inputs = [...document.querySelectorAll('.wiz-unplaced input')].filter(i => i.value.trim());
-  if (!inputs.length) return true;
-  loading(true, T('wiz.naming', { n: 0, t: inputs.length }));
-  let n = 0;
-  for (const inp of inputs) {
-    loading(true, T('wiz.naming', { n: ++n, t: inputs.length }));
-    const m = wiz.unplaced[+inp.dataset.i];
-    const p = await findPlace(inp.value.trim());
-    if (p) { m.lat = p.lat; m.lng = p.lng; m.typedName = inp.value.trim(); m.country = p.country; inp.closest('.wiz-row').remove(); }
-    else inp.classList.add('bad');
-  }
-  wiz.located = wiz.located.concat(wiz.unplaced.filter(m => m.lat != null));
-  wiz.unplaced = wiz.unplaced.filter(m => m.lat == null);
-  await rebuildStops();
-  loading(false);
-  return true;
-}
-
-async function rebuildStops() {
-  if (!wiz.located.length) return;
+// Groups → named stops; neighbouring stops with the same name are one visit.
+async function groupAndName() {
   const groups = groupIntoStops(wiz.located);
-  // place names (1 request per second, so show progress)
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i];
-    if (g.pick.typedName) { g.name = g.pick.typedName; g.country = g.pick.country || ''; continue; }
-    if (!g.name) {
-      loading(true, T('wiz.naming', { n: i + 1, t: groups.length }));
-      const p = await placeName(g.lat, g.lng);
-      g.name = p.name || `${g.lat.toFixed(3)}, ${g.lng.toFixed(3)}`; g.country = p.country;
-    }
+    const typed = g.items.find(m => m.typedName);
+    if (typed && g.items.every(m => m.typedName || m.guessed)) { g.name = typed.typedName; g.country = typed.country || ''; continue; }
+    loading(true, T('wiz.naming', { n: i + 1, t: groups.length }));
+    const p = await placeName(g.lat, g.lng);
+    g.name = p.name || `${g.lat.toFixed(3)}, ${g.lng.toFixed(3)}`; g.country = p.country;
   }
   loading(false);
-  // neighbouring stops with the same name are one visit
   const merged = [];
   for (const g of groups) {
     const last = merged[merged.length - 1];
     if (last && last.name === g.name) last.items.push(...g.items);
     else merged.push(g);
   }
-  for (const s of stops) if (s.photoUrl && s.photoUrl.startsWith('blob:')) URL.revokeObjectURL(s.photoUrl);
+  wiz.groups = merged;
+  wiz.year = (merged[0].when || new Date()).getFullYear();
+}
+
+function needsAsking() {
+  const kinds = wiz.groups.slice(1).map((g, i) => classifyLeg(wiz.groups[i], g).kind);
+  const ambiguous = wiz.groups.slice(1).some((g, i) => classifyLeg(wiz.groups[i], g).kind === 'ask' && !(legKey(wiz.groups[i], g) in wiz.legs));
+  const needRoad = !roadMode() && kinds.some(k => k !== 'plane');
+  return wiz.unplaced.length > 0 || ambiguous || needRoad;
+}
+
+function renderAsk() {
+  wiz.road = wiz.road || roadMode() || 'motorcycle';
+  const kinds = wiz.groups.slice(1).map((g, i) => classifyLeg(wiz.groups[i], g));
+  $('#wiz-ask-note').textContent = wiz.guessedN ? T('wiz.guessed', { n: wiz.guessedN }) : '';
+  $('#wiz-ask-road').classList.toggle('hidden', !!roadMode() || !kinds.some(k => k.kind !== 'plane'));
+
+  // ambiguous legs
+  const lb = $('#wiz-ask-legs'); lb.innerHTML = '';
+  const amb = wiz.groups.slice(1).map((g, i) => ({ a: wiz.groups[i], b: g, c: kinds[i] })).filter(x => x.c.kind === 'ask');
+  if (amb.length) {
+    const h = document.createElement('span'); h.className = 'lbl'; h.textContent = T('wiz.ask.legs'); lb.appendChild(h);
+    for (const { a, b, c } of amb) {
+      const row = document.createElement('div'); row.className = 'wiz-leg';
+      const k = legKey(a, b);
+      const sel = document.createElement('select'); sel.dataset.leg = k;
+      sel.innerHTML = `<option value="plane">${T('wiz.leg.plane')}</option><option value="road">${T('wiz.leg.road')}</option>`;
+      sel.value = wiz.legs[k] || 'plane';
+      const t = document.createElement('span'); t.textContent = `${a.name} → ${b.name} · ${Math.round(c.km).toLocaleString('en-US')} km`;
+      row.append(t, sel); lb.appendChild(row);
+    }
+  }
+
+  // photos with no place
+  const box = $('#wiz-unplaced'); box.innerHTML = '';
+  if (wiz.unplaced.length) {
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = T('wiz.ask.nogps', { n: wiz.unplaced.length });
+    box.appendChild(p);
+    wiz.unplaced.forEach((m, i) => {
+      const row = document.createElement('div'); row.className = 'wiz-row';
+      const th = document.createElement('img'); th.alt = ''; th.title = m.file.name;
+      photoUrl(m.file).then(u => { th.src = u; m.thumb = u; }).catch(() => {});
+      let d;
+      if (m.hasDate) { d = document.createElement('span'); d.className = 'wiz-date'; d.textContent = m.when.toLocaleDateString(LANG === 'vi' ? 'vi-VN' : 'en-GB'); }
+      else { d = document.createElement('input'); d.type = 'date'; d.className = 'wiz-dateinp'; d.dataset.i = i; d.title = T('wiz.nodate'); }
+      const inp = document.createElement('input'); inp.type = 'text'; inp.dataset.i = i; inp.placeholder = T('wiz.where');
+      row.append(th, d, inp); box.appendChild(row);
+    });
+  }
+  box.classList.toggle('hidden', !wiz.unplaced.length);
+  openWizard('ask');
+}
+
+async function finishAsk(record) {
+  // remember the road choice; read leg answers
+  if (!$('#wiz-ask-road').classList.contains('hidden')) localStorage.setItem('footprint:road', wiz.road);
+  document.querySelectorAll('#wiz-ask-legs select').forEach(s => { wiz.legs[s.dataset.leg] = s.value; });
+  // geocode typed places (+ typed dates)
+  const inputs = [...document.querySelectorAll('.wiz-unplaced input[type=text]')].filter(i => i.value.trim());
+  let n = 0;
+  for (const inp of inputs) {
+    loading(true, T('wiz.naming', { n: ++n, t: inputs.length }));
+    const m = wiz.unplaced[+inp.dataset.i];
+    const di = document.querySelector(`.wiz-dateinp[data-i="${inp.dataset.i}"]`);
+    if (di && di.value) { m.when = new Date(di.value + 'T12:00'); m.hasDate = true; }
+    const p = await findPlace(inp.value.trim(), m.hasDate ? countryNear(m.when) : '');
+    if (p) { m.lat = p.lat; m.lng = p.lng; m.typedName = inp.value.trim(); m.country = p.country; }
+    else inp.classList.add('bad');
+  }
+  loading(false);
+  if (inputs.some(i => i.classList.contains('bad'))) return;   // fix the place names it couldn't find
+  wiz.located = wiz.located.concat(wiz.unplaced.filter(m => m.lat != null));
+  wiz.unplaced = [];
+  if (!wiz.located.length) { $('#wiz-ask-note').textContent = T('wiz.err.none'); return; }
+  if (inputs.length) await groupAndName();
+  await makeVideo(record);
+}
+
+// Stops from the groups, best photo each, then render (and download) or preview.
+async function makeVideo(record) {
+  if (wiz.groups.length < 2) { openWizard(wiz.step); $('#wiz-status').textContent = T('wiz.err.two'); $('#wiz-ask-note').textContent = T('wiz.err.two'); return; }
+  loading(true, T('wiz.picking'));
+  for (const g of wiz.groups) await pickBest(g);
+  const road = roadMode() || wiz.road || 'motorcycle';
   const fmt = d => d.toLocaleDateString(LANG === 'vi' ? 'vi-VN' : 'en-GB');
-  stops = merged.map((g, i) => {
-    const prev = merged[i - 1];
-    const km = prev ? haversine([prev.lng, prev.lat], [g.lng, g.lat]) : 0;
-    return { id: id(), name: g.name, lng: g.lng, lat: g.lat, mode: legMode(wiz.transport, km), note: fmt(g.when), country: g.country, _file: g.pick.file };
+  for (const s of stops) if (s.photoUrl && s.photoUrl.startsWith('blob:')) URL.revokeObjectURL(s.photoUrl);
+  stops = wiz.groups.map((g, i) => {
+    let mode = road;
+    if (i) {
+      const a = wiz.groups[i - 1], c = classifyLeg(a, g);
+      const kind = c.kind === 'ask' ? (wiz.legs[legKey(a, g)] || 'plane') : c.kind;
+      mode = kind === 'plane' ? 'plane' : road;
+    }
+    return { id: id(), name: g.name, lng: g.lng, lat: g.lat, mode, note: fmt(g.when), country: g.country, _file: g.pick.file };
   });
   afterStopsChange();
-  // decode the chosen photo of each stop (HEIC is converted in the browser)
   await Promise.all(stops.map(async s => {
     try { const u = await photoUrl(s._file); await new Promise(r => attachPhoto(s, u, r)); } catch (e) { /* stop keeps no photo */ }
     delete s._file;
   }));
-  const year = (wiz.located[0].when || new Date()).getFullYear();
-  applySettings({ aspect: '9:16', title: T('wiz.title.default', { y: year }), subtitle: tripSummary() });
+  loading(false);
+  // more stops → faster pace, so a full year stays short enough for TikTok/Reels
+  applySettings({ aspect: '9:16', style: 'sketch', odometer: true, pace: clamp(stops.length / 8, 1, 2.2), title: T('wiz.title.default', { y: wiz.year }), subtitle: tripSummary() });
   scheduleSave();
+  closeWizard();
+  // no music by default
+  if ($('#music').getAttribute('src')) $('#btn-music-clear').click();
+  if (record) { wiz.autoDownload = true; $('#btn-download').classList.add('hidden'); }
+  await sleep(400);
+  play(record);
 }
 
-function applyTransport() {
-  stops.forEach((s, i) => {
-    if (!i) return;
-    const p = stops[i - 1];
-    s.mode = legMode(wiz.transport, haversine([p.lng, p.lat], [s.lng, s.lat]));
-  });
-  if (stops.length) afterStopsChange();
-}
+// download the finished video straight away when the flow started it
+const _publishVideo = publishVideo;
+publishVideo = function (blob, ext) {
+  _publishVideo(blob, ext);
+  const a = $('#btn-download');
+  a.download = `Footprint-${wiz.year}.${ext}`;
+  if (wiz.autoDownload) { wiz.autoDownload = false; a.click(); }
+};
 
 function tripSummary() {
   let km = 0;
   for (let i = 1; i < stops.length; i++) km += haversine([stops[i - 1].lng, stops[i - 1].lat], [stops[i].lng, stops[i].lat]);
   const places = new Set(stops.map(s => s.name)).size;
   const countries = new Set(stops.map(s => s.country).filter(Boolean)).size || 1;
-  return T('wiz.sub', { km: Math.round(km).toLocaleString('en-US'), c: places, n: countries });
+  return T('wiz.sub', { km: Math.round(km).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US'), c: places, n: countries });
 }
 
 /* ---------------------------------------------------------------- page chrome */
@@ -400,7 +566,7 @@ function bootWrapped() {
   const b = document.createElement('button');
   b.id = 'btn-wizard'; b.className = 'tbtn';
   b.innerHTML = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3 13.8 9.2 20 11 13.8 12.8 12 19 10.2 12.8 4 11 10.2 9.2 Z" fill="currentColor"/></svg><span></span>';
-  b.onclick = () => openWizard(1);
+  b.onclick = () => openWizard('drop');
   $('#toolbar').insertBefore(b, $('#btn-play'));
   // remove-watermark (paid) button under the watermark field
   const pro = document.createElement('button');
@@ -409,6 +575,6 @@ function bootWrapped() {
   $('#inp-watermark').closest('.field').after(pro);
   $('#chk-odo').onchange = e => { settings.odometer = e.target.checked; scheduleSave(); };
   paintChrome();
-  if (!localStorage.getItem('triptrail:wizard-seen')) { localStorage.setItem('triptrail:wizard-seen', '1'); openWizard(1); }
+  if (!localStorage.getItem('triptrail:wizard-seen')) { localStorage.setItem('triptrail:wizard-seen', '1'); openWizard('drop'); }
 }
 bootWrapped();
