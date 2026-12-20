@@ -424,7 +424,9 @@ async function groupAndName() {
     else merged.push(g);
   }
   wiz.groups = merged;
-  wiz.year = (merged[0].when || new Date()).getFullYear();
+  // the year most stops fall in (a trip may start on 31 December)
+  const ys = {}; for (const g of merged) { const y = (g.when || new Date()).getFullYear(); ys[y] = (ys[y] || 0) + 1; }
+  wiz.year = +Object.keys(ys).sort((a, b) => ys[b] - ys[a])[0];
 }
 
 function needsAsking() {
@@ -527,6 +529,7 @@ async function makeVideo(record) {
   loading(false);
   // more stops → faster pace, so a full year stays short enough for TikTok/Reels
   applySettings({ aspect: '9:16', style: 'sketch', odometer: true, pace: clamp(stops.length / 8, 1, 2.2), title: T('wiz.title.default', { y: wiz.year }), subtitle: tripSummary() });
+  settings.maxSec = 59;   // short enough for TikTok / Reels / Shorts
   scheduleSave();
   closeWizard();
   // no music by default

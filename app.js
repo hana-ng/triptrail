@@ -105,6 +105,7 @@ const settings = {
   subtitle: 'Spring 2026 · 5 cities',
   watermark: '',
   odometer: true,     // running km counter in the video
+  maxSec: 0,          // squeeze the video into this many seconds (0 = no limit)
   brand: true,        // 'made with' watermark on free exports
   format: 'mp4',      // mp4 | webm
   quality: 1,         // 1 | 2 (render pixel-ratio multiplier)
@@ -1412,7 +1413,29 @@ function buildTimeline() {
   });
 
   add('pullback', clamp(1900 / p, 1200, 2600), { a: prevCam, b: ov, reached: stops.length });
-  return { total: t, segs };
+  return fitTimeline({ total: t, segs }, settings.maxSec);
+}
+
+// Squeeze a timeline into maxSec: photo/note holds, intro and outro keep a
+// short readable floor, every camera move shares the rest of the time.
+function fitTimeline(tl, maxSec) {
+  const budget = (maxSec || 0) * 1000;
+  if (!budget || tl.total <= budget) return tl;
+  const cap = { photo: 1000, note: 800, intro: 1500, pullback: 1200 };
+  let fixed = 0, moving = 0;
+  for (const s of tl.segs) {
+    const d = s.end - s.start;
+    if (s.type in cap) fixed += Math.min(d, cap[s.type]); else moving += d;
+  }
+  const k = Math.min(1, Math.max(0.05, (budget - fixed) / Math.max(1, moving)));
+  let t = 0;
+  for (const s of tl.segs) {
+    const d = s.end - s.start;
+    const nd = s.type in cap ? Math.min(d, cap[s.type]) : d * k;
+    s.start = t; s.end = t + nd; t += nd;
+  }
+  tl.total = t;
+  return tl;
 }
 
 function paintFrame(tl, tMs) {
