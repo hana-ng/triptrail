@@ -45,7 +45,7 @@ const I18N = {
     'wiz.leg.plane': 'Máy bay', 'wiz.leg.road': 'Đường bộ',
     'mode.plane': 'Máy bay', 'mode.motorcycle': 'Xe máy', 'mode.car': 'Ô tô',
     'wiz.go': 'Làm video', 'wiz.preview': 'Chỉ xem trước',
-    'wiz.close': 'Đóng', 'wiz.open': 'Thả album',
+    'wiz.close': 'Đóng', 'wiz.open': 'Thả album', 'fb.ask': 'Bản beta, đang làm công khai. Giúp mình cải thiện?', 'fb.btn': 'Góp ý', 'fb.later': 'Để sau',
     'wiz.title.default': 'Năm {y} của mình',
     'wiz.sub': '{c} điểm · {km} km · {n} quốc gia',
     'wiz.err.none': 'Không ảnh nào có vị trí. Hãy dùng ảnh gốc, hoặc gõ nơi chụp cho từng ảnh.',
@@ -73,7 +73,7 @@ const I18N = {
     'wiz.leg.plane': 'Plane', 'wiz.leg.road': 'Road',
     'mode.plane': 'Plane', 'mode.motorcycle': 'Motorbike', 'mode.car': 'Car',
     'wiz.go': 'Make my video', 'wiz.preview': 'Preview only',
-    'wiz.close': 'Close', 'wiz.open': 'Drop album',
+    'wiz.close': 'Close', 'wiz.open': 'Drop album', 'fb.ask': 'Beta, built in public. Help me improve?', 'fb.btn': 'Give feedback', 'fb.later': 'Later',
     'wiz.title.default': 'My {y} in travel',
     'wiz.sub': '{c} places · {km} km · {n} countries',
     'wiz.err.none': 'No photo has a location. Use original photos, or type where each was taken.',
@@ -548,7 +548,27 @@ publishVideo = function (blob, ext) {
   const a = $('#btn-download');
   a.download = `WrapMyTrip-${wiz.year}.${ext}`;
   if (wiz.autoDownload) { wiz.autoDownload = false; a.click(); }
+  askFeedback();
 };
+
+/* ------------------------------------------------- beta: feedback (build in public) */
+// Paste a Tally / Google Form link here to use it instead; empty hides every feedback button.
+const FEEDBACK_URL = 'https://github.com/hana-ng/wrapmytrip/issues/new';
+function askFeedback() {
+  if (!FEEDBACK_URL || document.querySelector('.fb-toast')) return;
+  const t = document.createElement('div');
+  t.className = 'fb-toast';
+  t.innerHTML = `<span></span><a target="_blank" rel="noopener"></a><button type="button"></button>`;
+  t.querySelector('span').textContent = T('fb.ask');
+  const a = t.querySelector('a'); a.href = FEEDBACK_URL; a.textContent = T('fb.btn');
+  const b = t.querySelector('button'); b.textContent = T('fb.later');
+  a.onclick = b.onclick = () => t.remove();
+  document.body.appendChild(t);
+}
+function paintFeedbackLink() {
+  const f = document.querySelector('#lnk-feedback'); if (!f) return;
+  if (FEEDBACK_URL) { f.href = FEEDBACK_URL; f.hidden = false; } else f.hidden = true;
+}
 
 function tripSummary() {
   // same distance as the on-screen km counter: the routed legs, not straight lines
@@ -564,6 +584,7 @@ function tripSummary() {
 /* ---------------------------------------------------------------- page chrome */
 function paintChrome() {
   $('#btn-wizard span').textContent = T('wiz.open');
+  paintFeedbackLink();
   $('#btn-pro').textContent = T('pro.remove');
   const odo = $('#chk-odo'); if (odo) { odo.checked = settings.odometer; $('#lbl-odo').textContent = T('odo'); }
 }
