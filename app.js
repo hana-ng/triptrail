@@ -1043,6 +1043,7 @@ function parseGeoJSON(text) {
 const SAVE_KEY = 'triptrail:trip';
 const SETTING_KEYS = ['style', 'aspect', 'accent', 'globe', 'pitch', 'labels', 'roads', 'glow', 'pace', 'title', 'subtitle', 'watermark', 'format', 'quality', 'odometer'];
 const BRAND_MARK = 'made with Wrap My Trip';
+const MAP_CREDIT = '© OpenMapTiles · Data from OpenStreetMap';
 
 // Re-encode an attached photo as a JPEG data URL, longest side capped.
 function photoData(img, maxSide, quality) {
@@ -2065,6 +2066,17 @@ function drawScene(ctx, W, H, dpr) {
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
     ctx.fillText(km, 22 * s + px, 22 * s + h / 2);
     ctx.restore();
+  }
+
+  // ---- map data credit (required by the OpenMapTiles / OpenStreetMap licences, also in video) ----
+  {
+    const fs = 9.5 * s;
+    ctx.font = `500 ${fs}px Inter, system-ui, sans-serif`;
+    ctx.globalAlpha = 0.6; ctx.fillStyle = isSketch() ? INK : '#fff'; ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'right';
+    const y0 = settings.watermark ? H - 44 * s : H - 22 * s;
+    ctx.fillText(MAP_CREDIT, W - 22 * s, settings.brand ? y0 - 17 * s : y0);
+    ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
 
   // ---- 'made with' watermark on free exports ----
