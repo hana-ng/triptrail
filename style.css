@@ -467,3 +467,8 @@ body.nav-hidden #sidebar{margin-left:-361px}
 .wiz-leg { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; margin: 8px 0; }
 .wiz-leg select, .wiz-dateinp { padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.14); background: #0b0d10; color: inherit; font-size: 12px; }
 .wiz-row .wiz-dateinp { width: 100%; }
+
+/* ===================== Beta / build in public ===================== */
+.beta-badge { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle;
+  background: #ff6a3d; color: #fff; }
