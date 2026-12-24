@@ -1,5 +1,5 @@
 /* ============================================================================
-   Footprint — "drop your album, get your travel video"
+   Wrap My Trip — "drop your album, get your travel video"
    One step: drop an album (or a folder). GPS + time are read from each photo
    (EXIF), photos are grouped into stops, the best photo of each stop is
    picked, the transport of each leg is guessed from its speed, photos with no
@@ -27,9 +27,9 @@ const WRAP = {
 /* ---------------------------------------------------------------- i18n */
 const I18N = {
   vi: {
-    'wiz.title': 'Footprint — thả album, nhận video',
+    'wiz.title': 'Wrap My Trip — thả album, nhận video',
     'wiz.drop': 'Kéo thả album ảnh vào đây',
-    'wiz.drop.hint': 'Dùng ảnh gốc từ điện thoại để giữ vị trí GPS và giờ chụp. Footprint tự đọc, tự gom điểm dừng, tự chọn phương tiện và xuất video 9:16. Ảnh chỉ xử lý trên máy bạn, không tải lên đâu cả.',
+    'wiz.drop.hint': 'Dùng ảnh gốc từ điện thoại để giữ vị trí GPS và giờ chụp. Wrap My Trip tự đọc, tự gom điểm dừng, tự chọn phương tiện và xuất video 9:16. Ảnh chỉ xử lý trên máy bạn, không tải lên đâu cả.',
     'wiz.pick': 'Chọn ảnh', 'wiz.pickdir': 'Chọn cả thư mục',
     'wiz.reading': 'Đang đọc ảnh… {n}/{t}',
     'wiz.naming': 'Đang tìm tên địa điểm… {n}/{t}',
@@ -55,9 +55,9 @@ const I18N = {
     'odo': 'Bộ đếm km',
   },
   en: {
-    'wiz.title': 'Footprint — drop your album, get your video',
+    'wiz.title': 'Wrap My Trip — drop your album, get your video',
     'wiz.drop': 'Drop your photo album here',
-    'wiz.drop.hint': 'Use original phone photos so their GPS and time are kept. Footprint reads them, groups stops, picks the transport and exports a 9:16 video. Photos stay on your device.',
+    'wiz.drop.hint': 'Use original phone photos so their GPS and time are kept. Wrap My Trip reads them, groups stops, picks the transport and exports a 9:16 video. Photos stay on your device.',
     'wiz.pick': 'Choose photos', 'wiz.pickdir': 'Choose a folder',
     'wiz.reading': 'Reading photos… {n}/{t}',
     'wiz.naming': 'Looking up places… {n}/{t}',
@@ -544,7 +544,7 @@ const _publishVideo = publishVideo;
 publishVideo = function (blob, ext) {
   _publishVideo(blob, ext);
   const a = $('#btn-download');
-  a.download = `Footprint-${wiz.year}.${ext}`;
+  a.download = `WrapMyTrip-${wiz.year}.${ext}`;
   if (wiz.autoDownload) { wiz.autoDownload = false; a.click(); }
 };
 

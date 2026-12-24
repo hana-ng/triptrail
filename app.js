@@ -380,24 +380,7 @@ function line(coords) { return { type: 'Feature', geometry: { type: 'LineString'
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 /* ============================================================ map setup */
-// Free satellite imagery (Esri World Imagery) as a self-contained style spec,
-// with glyphs so our (compositor) labels aren't needed on the GL side.
-const SATELLITE_STYLE = {
-  version: 8,
-  glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-  sources: {
-    satellite: {
-      type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256, maxzoom: 18,
-      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
-    },
-  },
-  layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#06101f' } },
-    { id: 'satellite', type: 'raster', source: 'satellite', paint: { 'raster-fade-duration': 0 } },
-  ],
-};
+
 // "Sketch": a bright, hand-drawn look built on OpenFreeMap's free vector tiles
 // (no API key). Off-white paper, pastel water with a doubled pencil coastline,
 // faint greens, dashed borders, almost no roads, so the journey reads first.
@@ -476,7 +459,6 @@ const SKETCH_STYLE = {
 const isSketch = () => settings.style === 'sketch';
 // Resolve a style menu value to a URL or an inline spec.
 function styleSpec(value) {
-  if (value === 'satellite') return SATELLITE_STYLE;
   if (value === 'sketch') return SKETCH_STYLE;
   return value;
 }
@@ -1060,7 +1042,7 @@ function parseGeoJSON(text) {
 /* ---- trip persistence: autosave + GeoJSON export share one serializer ---- */
 const SAVE_KEY = 'triptrail:trip';
 const SETTING_KEYS = ['style', 'aspect', 'accent', 'globe', 'pitch', 'labels', 'roads', 'glow', 'pace', 'title', 'subtitle', 'watermark', 'format', 'quality', 'odometer'];
-const BRAND_MARK = 'made with Footprint';
+const BRAND_MARK = 'made with Wrap My Trip';
 
 // Re-encode an attached photo as a JPEG data URL, longest side capped.
 function photoData(img, maxSide, quality) {
