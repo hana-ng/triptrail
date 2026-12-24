@@ -528,6 +528,7 @@ async function makeVideo(record) {
   }));
   loading(false);
   // more stops → faster pace, so a full year stays short enough for TikTok/Reels
+  try { await precomputeLegs(); } catch (e) { /* summary falls back to straight lines */ }
   applySettings({ aspect: '9:16', style: 'sketch', globe: true, odometer: true, pace: clamp(stops.length / 8, 1, 2.2), title: T('wiz.title.default', { y: wiz.year }), subtitle: tripSummary() });
   settings.maxSec = Math.min(59, 20 + stops.length * 0.6);   // ~40 s for 35 stops; short enough for Reels
   settings.photoMs = 700;   // each photo stays readable
@@ -550,10 +551,13 @@ publishVideo = function (blob, ext) {
 };
 
 function tripSummary() {
-  let km = 0;
-  for (let i = 1; i < stops.length; i++) km += haversine([stops[i - 1].lng, stops[i - 1].lat], [stops[i].lng, stops[i].lat]);
-  const places = new Set(stops.map(s => s.name)).size;
-  const countries = new Set(stops.map(s => s.country).filter(Boolean)).size || 1;
+  // same distance as the on-screen km counter: the routed legs, not straight lines
+  const legs = (anim.legs || []).filter(l => l.path);
+  let km = legs.length ? legs.reduce((a, l) => a + (l.km ?? l.dist), 0) : 0;
+  if (!legs.length) for (let i = 1; i < stops.length; i++) km += haversine([stops[i - 1].lng, stops[i - 1].lat], [stops[i].lng, stops[i].lat]);
+  const real = stops.filter(s => !s.future);
+  const places = new Set(real.map(s => s.name)).size;
+  const countries = new Set(real.map(s => s.country).filter(Boolean)).size || 1;
   return T('wiz.sub', { km: Math.round(km).toLocaleString(LANG === 'vi' ? 'vi-VN' : 'en-US'), c: places, n: countries });
 }
 

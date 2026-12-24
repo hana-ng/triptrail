@@ -1238,7 +1238,7 @@ async function precomputeLegs() {
     const path = buildPath(coords);
     const b = new maplibregl.LngLatBounds(); coords.forEach(c => b.extend(c));
     const cam = map.cameraForBounds(b, { padding: fitPadding(settings.aspect === '9:16' ? 120 : 90) });
-    anim.legs.push({ from, to, mode: m, modeKey: to.mode, path, zoom: clamp((cam && cam.zoom ? cam.zoom : 5) + 0.15, 2, 11), dist: path.total });
+    anim.legs.push({ from, to, mode: m, modeKey: to.mode, path, zoom: clamp((cam && cam.zoom ? cam.zoom : 5) + 0.15, 2, 11), dist: path.total, km: to.future ? 0 : path.total });   // a 'future' stop (teaser) adds no km
   }
   // Full concatenated route. Reveal fractions use the SAME Mercator metric as
   // MapLibre's line-progress, so the gradient head and the icon stay locked
@@ -1371,7 +1371,7 @@ function buildTimeline() {
   };
 
   let cum = 0;
-  anim.legs.forEach(leg => { leg.cumStart = cum; cum += leg.dist; });
+  anim.legs.forEach(leg => { leg.cumStart = cum; cum += leg.km; });
   anim.totalKm = cum;
   add('intro', clamp(2200 / Math.min(p, 1.2), 1600, 3200), { cam: ov, reached: 1 });
   let prevCam = ov;
@@ -1433,7 +1433,7 @@ function paintFrame(tl, tMs) {
 
   anim.pulse = null; anim.photo = null; anim.titleAlpha = 0; anim.noteStop = null; anim.noteAlpha = 0;
   anim.reached = seg.reached;
-  anim.km = anim.legs.slice(0, Math.max(0, seg.reached - 1)).reduce((a, l) => a + l.dist, 0);
+  anim.km = anim.legs.slice(0, Math.max(0, seg.reached - 1)).reduce((a, l) => a + l.km, 0);
   let cam;
 
   if (seg.type === 'intro') {
@@ -1450,7 +1450,7 @@ function paintFrame(tl, tMs) {
     const ef = easeInOut(lt), wave = Math.sin(Math.PI * lt);
     const span = leg.pf1 - leg.pf0, frac = leg.pf0 + span * ef;
     anim.marker = trailPointAt(frac);
-    anim.km = leg.cumStart + leg.dist * ef;
+    anim.km = leg.cumStart + leg.km * ef;
     setTrailReveal(frac);
     const ahead = trailPointAt(Math.min(frac + Math.max(span * 0.02, 1e-4), 1));
     const brg = bearingDeg(anim.marker, ahead);
@@ -2059,7 +2059,7 @@ function drawScene(ctx, W, H, dpr) {
   // ---- running km counter ----
   if (settings.odometer && anim.phase !== 'idle' && anim.phase !== 'intro' && anim.legs.length) {
     const fs = (settings.aspect === '9:16' ? 30 : 26) * s;
-    const km = Math.round(anim.km || 0).toLocaleString('en-US') + ' km';
+    const km = Math.round(anim.km || 0).toLocaleString(typeof LANG !== 'undefined' && LANG === 'vi' ? 'vi-VN' : 'en-US') + ' km';
     ctx.save();
     ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`;
     const tw = ctx.measureText(km).width, px = 14 * s, h = fs + 16 * s;
