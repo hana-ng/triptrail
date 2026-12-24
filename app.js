@@ -502,6 +502,7 @@ function applyProjection() {
 // Subtle atmosphere so the globe (and tilted views) read as a lit planet.
 function applySky() {
   try {
+    map.getContainer().style.background = isSketch() ? SKETCH_SPACE : '';
     if (!map.setSky) return;
     if (isSketch()) {
       map.setSky({ 'sky-color': '#eaf4fb', 'horizon-color': '#ffffff', 'fog-color': PAPER,
@@ -1043,6 +1044,7 @@ function parseGeoJSON(text) {
 const SAVE_KEY = 'triptrail:trip';
 const SETTING_KEYS = ['style', 'aspect', 'accent', 'globe', 'pitch', 'labels', 'roads', 'glow', 'pace', 'title', 'subtitle', 'watermark', 'format', 'quality', 'odometer'];
 const BRAND_MARK = 'made with Wrap My Trip';
+const SKETCH_SPACE = '#e4ecf2';   // bright 'space' around the globe in Sketch style
 const MAP_CREDIT = '© OpenMapTiles · Data from OpenStreetMap';
 
 // Re-encode an attached photo as a JPEG data URL, longest side capped.
@@ -1404,7 +1406,7 @@ function buildTimeline() {
 function fitTimeline(tl, maxSec) {
   const budget = (maxSec || 0) * 1000;
   if (!budget || tl.total <= budget) return tl;
-  const cap = { photo: 1000, note: 800, intro: 1500, pullback: 1200 };
+  const cap = { photo: settings.photoMs || 1000, note: 800, intro: 1500, pullback: 1200 };
   let fixed = 0, moving = 0;
   for (const s of tl.segs) {
     const d = s.end - s.start;
@@ -1768,7 +1770,7 @@ function styleBgColor() {
 function startCompositor() {
   const out = $('#output');
   const ctx = out.getContext('2d');
-  const bg = styleBgColor();
+  const bg = isSketch() && settings.globe ? SKETCH_SPACE : styleBgColor();
 
   compositeFn = () => {
     const m = map.getCanvas();

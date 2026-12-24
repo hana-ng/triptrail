@@ -528,8 +528,9 @@ async function makeVideo(record) {
   }));
   loading(false);
   // more stops → faster pace, so a full year stays short enough for TikTok/Reels
-  applySettings({ aspect: '9:16', style: 'sketch', odometer: true, pace: clamp(stops.length / 8, 1, 2.2), title: T('wiz.title.default', { y: wiz.year }), subtitle: tripSummary() });
-  settings.maxSec = 59;   // short enough for TikTok / Reels / Shorts
+  applySettings({ aspect: '9:16', style: 'sketch', globe: true, odometer: true, pace: clamp(stops.length / 8, 1, 2.2), title: T('wiz.title.default', { y: wiz.year }), subtitle: tripSummary() });
+  settings.maxSec = Math.min(59, 20 + stops.length * 0.6);   // ~40 s for 35 stops; short enough for Reels
+  settings.photoMs = 700;   // each photo stays readable
   scheduleSave();
   closeWizard();
   // no music by default
